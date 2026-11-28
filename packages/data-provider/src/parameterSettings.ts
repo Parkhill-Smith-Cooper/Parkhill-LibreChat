@@ -32,9 +32,9 @@ import {
   reasoningOverrideSchema,
   ReasoningParameterFormat,
 } from './schemas';
+import { isGeminiHydrogen, supportsGeminiXHighThinking } from './gemini';
 import { resolveEffectiveUseResponsesApi } from './file-config';
 import { clampSettingRange } from './generate';
-import { isGeminiHydrogen } from './gemini';
 import { gpt6Tier } from './families';
 
 // Base definitions
@@ -1849,7 +1849,7 @@ function applyModelFamilyDefaults(
       ? settings
           .filter(
             (setting) =>
-              !isGeminiHydrogen(model) ||
+              !supportsGeminiXHighThinking(model) ||
               !['thinkingBudget', 'temperature', 'topP', 'topK'].includes(setting.key),
           )
           .map((setting) => {
@@ -1862,7 +1862,7 @@ function applyModelFamilyDefaults(
                   setting.range && { range: { ...setting.range, max, modelSpecific: true } }),
               };
             }
-            if (setting.key === 'thinkingLevel' && isGeminiHydrogen(model)) {
+            if (setting.key === 'thinkingLevel' && supportsGeminiXHighThinking(model)) {
               return {
                 ...setting,
                 options: [
