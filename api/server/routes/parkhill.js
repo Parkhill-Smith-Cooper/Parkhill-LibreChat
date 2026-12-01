@@ -8,6 +8,7 @@ const router = express.Router();
 router.use(requireJwtAuth);
 router.get('/projects', parkhill.handlers.listProjects);
 router.get('/project-folders/:chatProjectId', parkhill.handlers.getFolderProject);
+router.post('/project-folders', parkhill.handlers.ensureProjectFolder);
 router.post('/image-downloads', downloads.recordImageDownload);
 
 module.exports = router;
