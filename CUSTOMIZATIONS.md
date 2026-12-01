@@ -28,6 +28,15 @@ changes the same file, resolve by **keeping ours**.
 - `client/public/assets/logo.svg`
 - `client/public/assets/favicon-16x16.png`
 - `client/public/assets/favicon-32x32.png`
+- `client/public/assets/apple-touch-icon-180x180.png`
+- `client/public/assets/og-image.png` (fork-only; the link-preview image, 1200×630)
+
+`client/index.html` is the one tracked source file edited for branding, because link
+previews (Teams, Slack, Outlook) read the HTML before any JS runs, and neither
+`librechat.yaml` nor `APP_TITLE` reaches it. The head's `<title>`, `description` meta,
+and the `og:*` / `twitter:card` metas say "Parkhill AI" and point `og:image` at
+`https://ai.parkhill.com/assets/og-image.png`. On a conflict, take upstream's file and
+re-apply those head lines; keep upstream's other changes.
 
 The assets are injected into the running container via bind-mounts in
 `docker-compose.override.yml` (git-ignored — see below), so they apply to prebuilt
@@ -410,7 +419,8 @@ aliases to re-tag. If a new router alias is added to `litellm.yaml`, add it here
   causes delete/modify merge conflicts on every update and throws away reference
   templates. Keep them as-is.
 - ❌ Do **not** edit tracked source files (`.tsx`, `.ts`, `.html`) for branding/text
-  when a `librechat.yaml` or env setting can do it instead.
+  when a `librechat.yaml` or env setting can do it instead. (`client/index.html`'s head
+  is the documented exception in §1.)
 - ❌ Do **not** commit `.env` or `docker-compose.override.yml`.
 - ✅ Do commit `librechat.yaml` — the deploy workflow uploads it from the checkout, so
   an uncommitted change to it silently never ships. It is `.gitignore`d but tracked.
