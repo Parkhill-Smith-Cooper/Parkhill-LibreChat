@@ -212,3 +212,80 @@ describe('getFolderProject handler', () => {
     expect(res.json).toHaveBeenCalledWith({ error: 'FOLDER_LOOKUP_FAILED' });
   });
 });
+
+describe('ensureProjectFolder handler', () => {
+  const makeRes = () => {
+    const res = { status: jest.fn(), json: jest.fn() };
+    res.status.mockReturnValue(res);
+    res.json.mockReturnValue(res);
+    return res as unknown as Response & { status: jest.Mock; json: jest.Mock };
+  };
+  const catalog = createProjectCatalog({ load: async () => PROJECTS }, 1000);
+  const call = (
+    user: string | undefined,
+    projectNumber: unknown,
+    deps: Parameters<typeof createParkhillProjectHandlers>[0] = { catalog, folders },
+  ) => {
+    const res = makeRes();
+    const req = { body: { projectNumber }, user: user ? { id: user } : undefined } as never;
+    return createParkhillProjectHandlers(deps)
+      .ensureProjectFolder(req, res)
+      .then(() => res);
+  };
+  const returnedId = (res: { json: jest.Mock }) =>
+    (res.json.mock.calls[0][0] as { chatProjectId: string }).chatProjectId;
+
+  it('creates the folder on first use and returns the same one afterwards', async () => {
+    const user = nextUser();
+    const first = await call(user, '2401.00');
+    expect(first.status).toHaveBeenCalledWith(200);
+    const id = returnedId(first);
+    expect((await listFolders(user)).map((p) => p.name)).toEqual([folderName(PROJECTS[0])]);
+
+    expect(returnedId(await call(user, ' 2401.00 '))).toBe(id);
+    expect(await listFolders(user)).toHaveLength(1);
+    expect(await folders.findNumberForFolder(user, id)).toBe('2401.00');
+  });
+
+  it('refuses unknown, empty and non-string project numbers', async () => {
+    const user = nextUser();
+    const unknown = await call(user, '9999.00');
+    expect(unknown.status).toHaveBeenCalledWith(404);
+    expect(unknown.json).toHaveBeenCalledWith({ error: 'PROJECT_NOT_FOUND' });
+    for (const bad of ['', '   ', 42, null, 'x'.repeat(201)]) {
+      const res = await call(user, bad);
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(res.json).toHaveBeenCalledWith({ error: 'INVALID_PROJECT' });
+    }
+    expect(await listFolders(user)).toHaveLength(0);
+  });
+
+  it('requires a user and reports the feature off without a catalog', async () => {
+    expect((await call(undefined, '2401.00')).status).toHaveBeenCalledWith(401);
+    const off = await call(nextUser(), '2401.00', { catalog: null, folders });
+    expect(off.json).toHaveBeenCalledWith({ chatProjectId: null });
+  });
+
+  it('answers with stable codes and never leaks error text', async () => {
+    const down = createProjectCatalog(
+      {
+        load: async () => {
+          throw new Error('secret fabric host');
+        },
+      },
+      1000,
+    );
+    const unavailable = await call(nextUser(), '2401.00', { catalog: down, folders });
+    expect(unavailable.status).toHaveBeenCalledWith(503);
+    expect(unavailable.json).toHaveBeenCalledWith({ error: 'PROJECTS_UNAVAILABLE' });
+
+    const broken: ProjectFolders = {
+      findNumberForFolder: jest.fn(),
+      ensureFolder: jest.fn().mockRejectedValue(new Error('secret mongo uri')),
+    };
+    const failed = await call(nextUser(), '2401.00', { catalog, folders: broken });
+    expect(failed.status).toHaveBeenCalledWith(500);
+    expect(failed.json).toHaveBeenCalledWith({ error: 'FOLDER_LOOKUP_FAILED' });
+    expect(JSON.stringify(failed.json.mock.calls)).not.toContain('secret');
+  });
+});

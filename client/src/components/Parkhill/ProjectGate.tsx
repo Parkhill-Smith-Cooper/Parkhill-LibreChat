@@ -1,19 +1,41 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { Ban, Briefcase } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
 import { ControlCombobox } from '@librechat/client';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
+import type { TConversation } from 'librechat-data-provider';
 import type { OptionWithIcon } from '~/common';
 import type { ParkhillProject } from './store';
 import {
   isProjectsUnavailable,
   useParkhillProjectsQuery,
   useParkhillProjectFolderQuery,
+  useEnsureParkhillProjectFolderMutation,
 } from './queries';
-import { NO_PROJECT, projectChoiceAtom, projectPromptAtom, projectRequiredAtom } from './store';
+import {
+  NO_PROJECT,
+  projectChoiceAtom,
+  projectPromptAtom,
+  projectRequiredAtom,
+  projectScopePendingAtom,
+} from './store';
 import { useLocalize } from '~/hooks';
 
 const HELP_ID = 'parkhill-project-help';
 const EMPTY: ParkhillProject[] = [];
+
+/** Updates the pane's draft conversation (the chat context's `setConversation`). */
+export type DraftConversationSetter = (
+  update: (current: TConversation | null) => TConversation | null,
+) => void;
+
+/** The Projects-section folder the new-chat draft is scoped to (`?projectId`). */
+export type ProjectGateScope = {
+  chatProjectId?: string;
+  /** `true` for a folder made for an official project, `false` for a user-made one,
+   *  `undefined` while unknown. */
+  official?: boolean;
+};
 
 export type ProjectGateState = {
   /** Render the picker: feature on (or its state still loading) on a new chat. */
@@ -23,6 +45,8 @@ export type ProjectGateState = {
   loading: boolean;
   unavailable: boolean;
   projects: ParkhillProject[];
+  scope: ProjectGateScope;
+  setConversation: DraftConversationSetter;
   retry: () => void;
 };
 
@@ -33,18 +57,22 @@ export type ProjectGateState = {
  * (or the feature turned off) never blocks sending; a 503 from an enabled
  * server keeps the gate, with "No project" available. A new chat started from
  * a Projects-section folder that stands for an official project (`chatProjectId`)
- * starts with that project chosen.
+ * starts with that project chosen. Picking an official project scopes the draft to its folder
+ * (see `useProjectPick`), so the chat is listed there from its first frame; `blocked` holds while
+ * that folder is being resolved.
  */
 export function useProjectGate(
   owner: boolean,
   isNewConversation: boolean,
-  chatProjectId?: string,
+  chatProjectId: string | undefined,
+  setConversation: DraftConversationSetter,
 ): ProjectGateState {
   const query = useParkhillProjectsQuery();
   const choice = useAtomValue(projectChoiceAtom);
   const setChoice = useSetAtom(projectChoiceAtom);
   const setPrompt = useSetAtom(projectPromptAtom);
   const setRequired = useSetAtom(projectRequiredAtom);
+  const [scopePending, setScopePending] = useAtom(projectScopePendingAtom);
 
   const unavailable = isProjectsUnavailable(query.error);
   const loading = query.isLoading;
@@ -90,7 +118,8 @@ export function useProjectGate(
     autoChoice.current = null;
     setChoice(null);
     setPrompt(false);
-  }, [owner, isNewConversation, setChoice, setPrompt]);
+    setScopePending(false);
+  }, [owner, isNewConversation, setChoice, setPrompt, setScopePending]);
 
   useEffect(() => {
     if (!owner) {
@@ -100,32 +129,116 @@ export function useProjectGate(
       setRequired(false);
       setChoice(null);
       setPrompt(false);
+      setScopePending(false);
     };
-  }, [owner, setRequired, setChoice, setPrompt]);
+  }, [owner, setRequired, setChoice, setPrompt, setScopePending]);
+
+  let official: boolean | undefined;
+  if (chatProjectId && folder.isSuccess) {
+    official = folder.data.projectNumber != null;
+  }
 
   return {
     visible,
-    blocked: visible && choice == null,
+    blocked: visible && (choice == null || scopePending),
     loading,
     unavailable,
     projects: query.data?.projects ?? EMPTY,
+    scope: { chatProjectId, official },
+    setConversation,
     retry: () => {
       query.refetch();
     },
   };
 }
 
+/**
+ * Applies a picker choice. A user-made folder keeps the chat (the server never overrides one
+ * either); an official folder, or none, follows the pick: the draft is scoped to the picked
+ * project's folder the same way upstream's `ProjectLandingChip.applyProject` scopes it (draft
+ * `chatProjectId` plus `?projectId`), so the chat is listed there from its first frame. A failed
+ * lookup leaves the draft unscoped; the server still files the chat when it arrives.
+ */
+export function useProjectPick(
+  gate: Pick<ProjectGateState, 'scope' | 'setConversation'>,
+  byNumber: ReadonlyMap<string, ParkhillProject>,
+): (value: string) => void {
+  const setChoice = useSetAtom(projectChoiceAtom);
+  const setScopePending = useSetAtom(projectScopePendingAtom);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const ensureFolder = useEnsureParkhillProjectFolderMutation();
+  /** Only the latest pick may scope the draft; an earlier, slower response is dropped. */
+  const latestPick = useRef(0);
+  const { scope, setConversation } = gate;
+
+  const applyScope = useCallback(
+    (chatProjectId: string | null) => {
+      setConversation((current) => (current == null ? current : { ...current, chatProjectId }));
+      const nextParams = new URLSearchParams(searchParams);
+      if (chatProjectId) {
+        nextParams.set('projectId', chatProjectId);
+      } else {
+        nextParams.delete('projectId');
+      }
+      setSearchParams(nextParams, { replace: true, flushSync: true });
+    },
+    [setConversation, searchParams, setSearchParams],
+  );
+
+  const pick = (value: string) => {
+    const ticket = ++latestPick.current;
+    if (value === NO_PROJECT) {
+      setChoice('none');
+      setScopePending(false);
+      if (scope.chatProjectId && scope.official === true) {
+        applyScope(null);
+      }
+      return;
+    }
+    const project = byNumber.get(value);
+    if (!project) {
+      return;
+    }
+    setChoice(project);
+    if (scope.chatProjectId && scope.official !== true) {
+      setScopePending(false);
+      return;
+    }
+    setScopePending(true);
+    ensureFolder
+      .mutateAsync(project.number)
+      .then(({ chatProjectId }) => {
+        if (
+          ticket === latestPick.current &&
+          chatProjectId &&
+          chatProjectId !== scope.chatProjectId
+        ) {
+          applyScope(chatProjectId);
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (ticket === latestPick.current) {
+          setScopePending(false);
+        }
+      });
+  };
+
+  return pick;
+}
+
 const projectLabel = (project: ParkhillProject) => `${project.number} · ${project.name}`;
 
 export default function ProjectGate({ gate }: { gate: ProjectGateState }) {
   const localize = useLocalize();
-  const [choice, setChoice] = useAtom(projectChoiceAtom);
+  const choice = useAtomValue(projectChoiceAtom);
   const [prompt, setPrompt] = useAtom(projectPromptAtom);
 
   const byNumber = useMemo(
     () => new Map(gate.projects.map((project) => [project.number, project])),
     [gate.projects],
   );
+  const pick = useProjectPick(gate, byNumber);
   const items = useMemo<OptionWithIcon[]>(
     () => [
       {
@@ -171,16 +284,7 @@ export default function ProjectGate({ gate }: { gate: ProjectGateState }) {
         selectedValue={choice === 'none' ? NO_PROJECT : (choice?.number ?? '')}
         displayValue={displayValue}
         items={items}
-        setValue={(value) => {
-          if (value === NO_PROJECT) {
-            setChoice('none');
-            return;
-          }
-          const project = byNumber.get(value);
-          if (project) {
-            setChoice(project);
-          }
-        }}
+        setValue={pick}
         SelectIcon={<Briefcase className="text-text-secondary h-3.5 w-3.5" aria-hidden="true" />}
         ariaLabel={localize('com_parkhill_choose_project')}
         ariaInvalid={prompt && choice == null}

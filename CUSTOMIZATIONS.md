@@ -200,6 +200,15 @@ project:
 - If a user deletes the folder, it is recreated on that project's next chat.
 - A new chat started from a project's folder opens with the picker already set to that
   project. The client reads the link through `GET /api/parkhill/project-folders/:chatProjectId`.
+- Picking an official project scopes the new-chat draft to its folder right away
+  (`POST /api/parkhill/project-folders` with `{ projectNumber }` returns `{ chatProjectId }`,
+  creating the folder if needed). The client then does what upstream's `ProjectLandingChip` does:
+  it sets the draft's `chatProjectId` plus `?projectId`, and the composer shows upstream's folder
+  chip. Because the draft already carries the folder, the sidebar lists the chat there from its
+  first frame instead of under Chats. Send waits while the folder is resolved. If the lookup fails,
+  the chat still sends and the server files it (it shows under Chats until a reload). The folder is
+  therefore created at pick time, so an abandoned draft can leave an empty folder, which is reused
+  the next time that project is picked.
 - A folder the user made themselves is never overridden. A chat started there keeps its
   folder; only the official choice is recorded.
 - A chat started in another official project's folder moves to the folder of the project
@@ -239,8 +248,8 @@ error means a permissions problem, not a network one.
 | `packages/api/package.json` + `package-lock.json` | `mssql`, `@types/mssql`. On a lock conflict, take upstream's lock and re-run `npm install`. |
 | `api/server/index.js` | mounts `/api/parkhill` |
 | `api/server/routes/agents/chat.js` | requires `{ parkhill }` from `~/server/services/Parkhill` (fork-only; builds the services without auth imports) and adds `router.use(parkhill.captureConversationProject)` just before `buildEndpointOption`. It must stay **before** it: the middleware removes the `parkhillProject` field from the body. Do not import it from `routes/parkhill.js`: that pulls `requireJwtAuth` and the config chain into upstream's route specs and breaks them. |
-| `client/src/components/Chat/Input/ChatForm.tsx` | `useProjectGate(index === 0, isNewConversation, project?._id)` after `isNewConversation`; `projectGate.blocked` in the `sendDisabled` of the `actionSlot` `useMemo` **and** in its dependency list; `<ProjectGate>` rendered first inside `ComposerFrame`'s `hints` slot (directly under the composer surface) |
-| `client/src/hooks/Chat/useChatFunctions.ts` | Since v0.8.9, `ask()` lives in `@librechat/chat` (`useTurns`) and this file is a thin wrapper. The hook stays in the wrapper, so no `packages/chat` file is touched: `canSubmit` on the turn services refuses a new chat's send (Send button **and** Enter) while a choice is required, and a wrapped `setSubmission` adds `parkhillProject` to `endpointOption`. Guarded by `client/src/components/Parkhill/__tests__/useChatFunctions.spec.tsx` |
+| `client/src/components/Chat/Input/ChatForm.tsx` | `useProjectGate(index === 0, isNewConversation, project?._id, setConversation)` after `isNewConversation`; `projectGate.blocked` in the `sendDisabled` of the `actionSlot` `useMemo` **and** in its dependency list; `<ProjectGate>` rendered first inside `ComposerFrame`'s `hints` slot (directly under the composer surface) |
+| `client/src/hooks/Chat/services.ts` | Since v0.8.9, `ask()` lives in `@librechat/chat`: `useChatHelpers` calls `useTurns` with the raw `submissionByIndex` atom and `host.useTurnServices`, which is this file (`ChatHostContext.tsx`). Two Parkhill lines, so no `packages/chat` file is touched: `canSubmitProject(store, submitted)` inside `canSubmit` refuses a new chat's send while a choice is required, and `useProjectSubmission(store, index)` re-sets a published new-chat submission with `parkhillProject` on its `endpointOption`. The re-set runs synchronously inside the atom write, before the request is built. **Do not** put these hooks in `useChatFunctions.ts`: nothing in production imports it (v0.8.9-pk.1 shipped them there and the field was silently never sent). Guarded by `client/src/components/Parkhill/__tests__/submission.spec.tsx`, whose last block renders `useTurnServices` itself. |
 | `client/src/locales/en/translation.json` | `com_parkhill_*` keys |
 
 **How it works:**
@@ -442,8 +451,11 @@ Start it from `D:\` and the error is gone. For Jest, the verified workaround is 
 `'^@librechat/chat/(.*)$': '<rootDir>/../packages/chat/dist/$1.cjs'` to `moduleNameMapper`.
 
 ### v0.8.9 notes
-- `ask()` and the composer moved into upstream's `packages/chat`; the §6 hooks were re-applied
-  in the client-side wrappers listed above.
+- `ask()` and the composer moved into upstream's `packages/chat`. The §6 hooks live in
+  `client/src/hooks/Chat/services.ts`, the host's turn services. On a merge, check that
+  `useChatHelpers` still takes its services from `host.useTurnServices` and its setter from
+  `submissionByIndex`. If either moves, move the hooks with it; `submission.spec.tsx` fails when
+  they're detached.
 - After deploying, run `npm run migrate:search-tokens:dry-run`, then `npm run migrate:search-tokens`
   against production (people-picker search; online and idempotent).
 - The DALL-E 3 tool was retired upstream; `DALLE_*` env vars are no longer read.

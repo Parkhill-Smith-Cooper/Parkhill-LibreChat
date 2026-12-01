@@ -6,6 +6,8 @@ import type { useStore } from 'jotai';
 export type ParkhillProject = { number: string; name: string };
 export type ProjectChoice = ParkhillProject | 'none' | null;
 
+/** Request field for the choice (matches the server's `PARKHILL_PROJECT_FIELD`). */
+export const PARKHILL_PROJECT_FIELD = 'parkhillProject';
 /** Wire value for an explicit "No project" (matches the server's `NO_PROJECT`). */
 export const NO_PROJECT = 'none';
 
@@ -14,6 +16,8 @@ export const projectChoiceAtom = atom<ProjectChoice>(null);
 export const projectRequiredAtom = atom(false);
 /** Set when a send was refused for lack of a choice, so the gate can say why. */
 export const projectPromptAtom = atom(false);
+/** True while the picked project's folder is being resolved, so the draft isn't sent unscoped. */
+export const projectScopePendingAtom = atom(false);
 
 type JotaiStore = ReturnType<typeof useStore>;
 

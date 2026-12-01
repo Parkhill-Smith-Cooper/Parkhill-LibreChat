@@ -13,6 +13,7 @@ import {
   bindComposerLaunch,
   getRouteChatProjectId,
 } from '~/utils';
+import { canSubmitProject, useProjectSubmission } from '~/components/Parkhill/submission';
 import useGetConversation from '~/hooks/Conversations/useGetConversation';
 import useDiscardPastedFiles from '~/hooks/Files/useDiscardPastedFiles';
 import useCodeApprovalMode from '~/hooks/Agents/useCodeApprovalMode';
@@ -67,6 +68,8 @@ export default function useTurnServices({
     const launched = launchedConversationFamily(index);
     return store.sub(launched, () => bindComposerLaunch(store.get(launched), index));
   }, [store, index]);
+  /** Parkhill fork (CUSTOMIZATIONS.md §6): sends the official-project choice with a new chat. */
+  useProjectSubmission(store, index);
 
   return {
     logger,
@@ -82,6 +85,7 @@ export default function useTurnServices({
       const { config, addedConversation } = readiness.current;
       return (
         config.loaded !== false &&
+        canSubmitProject(store, submitted) &&
         isTargetReady(queryClient, submitted) &&
         (addedConversation == null || isTargetReady(queryClient, addedConversation))
       );
