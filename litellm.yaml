@@ -17,6 +17,12 @@ model_list:
     litellm_params:
       model: openai/gpt-5.4-mini
       api_key: os.environ/OPENAI_API_KEY
+  # Not a complexity tier: litellm_hooks.py sends `auto` requests that carry a
+  # document or image here (AUTO_FILE_MODEL), because Claude rejects large files.
+  - model_name: gpt-5.4
+    litellm_params:
+      model: openai/gpt-5.4
+      api_key: os.environ/OPENAI_API_KEY
   - model_name: claude-sonnet-5
     litellm_params:
       model: anthropic/claude-sonnet-5
@@ -49,6 +55,10 @@ litellm_settings:
   # LibreChat sends OpenAI-style params (temperature, etc.) that some tier models
   # reject; drop unsupported ones instead of failing the request.
   drop_params: true
+  # Pre-call hook (litellm_hooks.py, uploaded next to this file): `auto` requests
+  # with a document or image in any message skip the complexity router and go to
+  # gpt-5.4. See CUSTOMIZATIONS.md §12.
+  callbacks: litellm_hooks.proxy_handler_instance
 
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY

@@ -66,9 +66,15 @@ Notable `librechat.yaml` settings we rely on:
 behind the **"Auto"** entry in the model picker. `librechat.yaml` points a custom
 endpoint `LiteLLM` at `http://localhost:4000/v1` and surfaces it through a
 `modelSpecs` entry (`prioritize: true` + `default: true`, so every new chat starts on
-Auto; users can still switch models within a chat). Both files
+Auto; users can still switch models within a chat). `litellm_hooks.py` (fork-only) sits
+next to it and sends Auto chats with files to gpt-5.4 (§12). All three files
 are uploaded to the `config` share by `parkhill-deploy.yml` and
-`scripts/update-librechat-config.ps1`. Upstream has no such file, so it cannot conflict.
+`scripts/update-librechat-config.ps1`. Upstream has no such files, so they cannot conflict.
+
+`fileConfig` in `librechat.yaml` raises upload and per-turn attachment limits to 750 MB
+(upstream: 128 MB per turn). With any `fileConfig` present, the configured `fileSizeLimit`
+replaces LibreChat's per-provider PDF caps (10 MB OpenAI-compatible, 32 MB Anthropic), so an
+oversized file now fails at the provider rather than in LibreChat.
 
 ### 3. Data layer
 - MongoDB is **external**: Azure Cosmos DB (Mongo vCore). `MONGO_URI` uses
@@ -409,6 +415,28 @@ aliases to re-tag. If a new router alias is added to `litellm.yaml`, add it here
 `return_raw_model_name: true` on it.
 
 **History.** Auto rows written before this change stay `model: "auto"`.
+
+### 12. Auto sends chats with files to gpt-5.4 (LiteLLM hook, config only)
+
+**Why.** The complexity router (§2) can pick a Claude tier for a prompt that carries files, and
+Claude rejects requests over ~32 MB of files. OpenAI takes about 50 MB per request.
+
+**How.** `litellm_hooks.py` (repo root, fork-only) is a LiteLLM pre-call hook, registered by
+`litellm_settings.callbacks` in `litellm.yaml`. Hooks run before the router. When a request for
+`auto` has a document, PDF or image part (`file`, `input_file`, `image_url`, `input_image`,
+`document`) in **any** message, the hook rewrites the model to `gpt-5.4`, a `model_list` entry
+that is not a complexity tier. LibreChat re-sends earlier files on every turn, so a chat stays on
+gpt-5.4 once a file has been added. Text extracted from files (upload as text, file search)
+arrives as plain text, so it does not trigger the rule. Any error in the hook leaves the request
+to the router.
+
+**Deploy.** LiteLLM loads the module from the config file's directory, so `litellm_hooks.py` must
+be uploaded to the `config` share next to `litellm.yaml`. `parkhill-deploy.yml` and
+`scripts/update-librechat-config.ps1` both upload it. Billing needs nothing new: the response
+names gpt-5.4, and §11 re-tags usage to it.
+
+**Config.** `AUTO_FILE_MODEL` (optional env var on the `litellm` container, default `gpt-5.4`)
+changes the target. It must name a `model_list` entry in `litellm.yaml`.
 
 ---
 

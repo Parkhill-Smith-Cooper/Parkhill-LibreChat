@@ -1089,6 +1089,17 @@ modelSpecs:
 #         endpoint: "openAI"
 #         model: "gpt-4o-mini"
 
+# File upload limits (MB). Upstream caps the total attachment bytes sent with a
+# turn at 128 MB, and that total includes files from earlier messages in the
+# conversation; raised so users can send up to 750 MB with a prompt.
+fileConfig:
+  serverFileSizeLimit: 750  # Largest single upload the server accepts
+  fileContextSizeLimit: 750  # Total attachment bytes sent to the model per turn
+  endpoints:
+    default:
+      fileSizeLimit: 750  # Largest single file per endpoint
+      totalSizeLimit: 750  # Total of all files in one request
+
 # fileConfig:
 #   endpoints:
 #     assistants:

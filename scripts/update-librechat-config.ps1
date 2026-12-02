@@ -34,6 +34,13 @@ if (Test-Path $liteLlmPath) {
   az storage file upload --account-name $StorageAccount --account-key $key --share-name $ShareName --source $liteLlmPath | Out-Null
 }
 
+# Pre-call hook module that litellm.yaml loads (`callbacks:`); must sit next to it.
+$liteLlmHooksPath = Join-Path (Split-Path $ConfigPath) 'litellm_hooks.py'
+if (Test-Path $liteLlmHooksPath) {
+  Write-Host "==> Uploading litellm_hooks.py to share '$ShareName'" -ForegroundColor Cyan
+  az storage file upload --account-name $StorageAccount --account-key $key --share-name $ShareName --source $liteLlmHooksPath | Out-Null
+}
+
 Write-Host "==> Restarting $AppName (latest revision)" -ForegroundColor Cyan
 $rev = az containerapp show -n $AppName -g $ResourceGroup --query "properties.latestRevisionName" -o tsv
 az containerapp revision restart --name $AppName -g $ResourceGroup --revision $rev | Out-Null
