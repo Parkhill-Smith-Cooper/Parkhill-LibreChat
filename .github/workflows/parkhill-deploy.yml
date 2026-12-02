@@ -69,10 +69,10 @@ jobs:
             --image "$IMAGE_REPO:latest" \
             --file Dockerfile .
 
-      - name: Upload librechat.yaml and litellm.yaml to Azure Files share
+      - name: Upload librechat.yaml, litellm.yaml and litellm_hooks.py to Azure Files share
         run: |
           KEY=$(az storage account keys list -g "$RESOURCE_GROUP" --account-name "$STORAGE_ACCOUNT" --query "[0].value" -o tsv)
-          for f in librechat.yaml litellm.yaml; do
+          for f in librechat.yaml litellm.yaml litellm_hooks.py; do
             az storage file upload \
               --account-name "$STORAGE_ACCOUNT" \
               --account-key "$KEY" \
