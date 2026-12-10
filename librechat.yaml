@@ -1097,8 +1097,16 @@ fileConfig:
   fileContextSizeLimit: 750  # Total attachment bytes sent to the model per turn
   endpoints:
     default:
+      fileLimit: 100  # Files per upload, so a whole folder can be selected at once (upstream: 10)
       fileSizeLimit: 750  # Largest single file per endpoint
       totalSizeLimit: 750  # Total of all files in one request
+    # Upstream ships a built-in `agents` entry (10 files, 512 MB) that takes precedence
+    # over `default` for agent chats, and custom endpoints such as LiteLLM "Auto" fall
+    # back to it, so it must be overridden explicitly for these limits to apply.
+    agents:
+      fileLimit: 100
+      fileSizeLimit: 750
+      totalSizeLimit: 750
 
 # fileConfig:
 #   endpoints:

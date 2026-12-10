@@ -438,6 +438,41 @@ names gpt-5.4, and §11 re-tags usage to it.
 **Config.** `AUTO_FILE_MODEL` (optional env var on the `litellm` container, default `gpt-5.4`)
 changes the target. It must name a `model_list` entry in `litellm.yaml`.
 
+### 13. File Search (RAG) for large documents and folders (config only)
+
+**What it is.** File Search indexes uploaded files into the `rag-api` sidecar, which stores
+vectors in Postgres `pg-librechat-pk` (pgvector) with OpenAI `text-embedding-3-small`. The model
+calls a `file_search` tool, gets the most relevant passages and cites them under **Sources**
+(`interface.fileCitations: true`). It is enabled by upstream defaults: `RAG_API_URL` is set on
+the `api` container, and `file_search` is in the default agent capabilities.
+
+**How users use it.**
+- In a chat: **+** → *Upload for File Search*, then pick files. To add a folder, open it in the
+  picker and press Ctrl+A: up to 100 files and 750 MB per upload. There is no folder picker;
+  it was left out so the client stays identical to upstream.
+- For a document set many people reuse, create an **Agent**, turn on *File Search*, upload the
+  files to it, save and share the agent. The files become its knowledge base.
+
+**When to use something else.** File Search retrieves passages, so it is good for questions
+across big or many documents but weak at "summarize this whole document". Use *Upload as Text*
+for that, and *Run Code* for CSV or Excel. Legacy `.doc`, PowerPoint and scanned PDFs without a
+text layer may not index.
+
+**Limits (`librechat.yaml` `fileConfig`).** `fileLimit: 100` is set on both `default` and
+`agents`. The `agents` block is required: upstream ships a built-in `agents` entry (10 files,
+512 MB) that wins over `default` for agent chats, and custom endpoints such as LiteLLM "Auto"
+fall back to it.
+
+**Large-file ceiling.** LibreChat embeds a file inside its upload request, and Container Apps
+ingress ends a request after about 240 seconds. A file that cannot be extracted and embedded in
+that time fails even though it is under 750 MB. Split very large documents.
+<!-- TODO: record the measured largest PDF that indexes in time. -->
+
+**Sidecar settings (Container App, not in git).** `rag-api` runs the lite image pinned by digest,
+with 1.5 CPU / 3 GiB (it was OOM-killed at 1 GiB) and `EMBEDDING_BATCH_SIZE=500`,
+`EMBEDDING_MAX_QUEUE_SIZE=3`, `PARALLEL_EXECUTION=2`. See `RELEASE.md`. Upgrade the image on
+purpose: newer rag-api releases change how chunk ownership (`user_id`) is checked.
+
 ---
 
 ## Things we must NOT do
