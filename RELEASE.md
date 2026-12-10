@@ -151,6 +151,7 @@ Or re-run the workflow (Actions → Run workflow) with the older tag as input.
 | Container registry | `parkhilllibrechat.azurecr.io` (repo `librechat`) |
 | Config file share | storage `stlibrechatmx31a9`, share `config` (mounted at `/mnt/config`) |
 | RAG vector DB | Postgres `pg-librechat-pk` (pgvector, db `librechat`) |
+| RAG API | `rag-api` sidecar in `ca-librechat`: `registry.librechat.ai/danny-avila/librechat-rag-api-dev-lite@sha256:31944d50e1e4dc5ad8ff38efcfadc022bac8e3dbd108c802db646a534f5236e9` (built 2026-11-18), 1.5 CPU / 3 GiB, `EMBEDDING_BATCH_SIZE=500`, `EMBEDDING_MAX_QUEUE_SIZE=3`, `PARALLEL_EXECUTION=2` |
 | App pull identity | `id-librechat` (AcrPull) |
 | CI/CD identity | `id-librechat-cicd` (Contributor on `rg-librechat`) |
 | Database | Azure Cosmos DB (Mongo vCore) `docdb-cluster-librechat` |
