@@ -32,7 +32,7 @@ import {
   reasoningOverrideSchema,
   ReasoningParameterFormat,
 } from './schemas';
-import { getGeminiForegroundLimits, supportsGeminiXHighThinking } from './gemini';
+import { isGeminiCarbon, getGeminiForegroundLimits, supportsGeminiXHighThinking } from './gemini';
 import { resolveEffectiveUseResponsesApi } from './file-config';
 import { clampSettingRange } from './generate';
 import { gpt6Tier } from './families';
@@ -1844,12 +1844,14 @@ function applyModelFamilyDefaults(
       (setting) => !['thinkingBudget', 'temperature', 'topP', 'topK'].includes(setting.key),
     );
   }
+  const xhighThinking = supportsGeminiXHighThinking(model);
+  const levelsOnly = xhighThinking || isGeminiCarbon(model);
   const modelAwareSettings =
     endpoint === EModelEndpoint.google
       ? settings
           .filter(
             (setting) =>
-              !supportsGeminiXHighThinking(model) ||
+              !levelsOnly ||
               !['thinkingBudget', 'temperature', 'topP', 'topK'].includes(setting.key),
           )
           .map((setting) => {
@@ -1862,7 +1864,7 @@ function applyModelFamilyDefaults(
                   setting.range && { range: { ...setting.range, max, modelSpecific: true } }),
               };
             }
-            if (setting.key === 'thinkingLevel' && supportsGeminiXHighThinking(model)) {
+            if (setting.key === 'thinkingLevel' && levelsOnly) {
               return {
                 ...setting,
                 options: [
@@ -1870,7 +1872,7 @@ function applyModelFamilyDefaults(
                   ThinkingLevel.low,
                   ThinkingLevel.medium,
                   ThinkingLevel.high,
-                  ThinkingLevel.xhigh,
+                  ...(xhighThinking ? [ThinkingLevel.xhigh] : []),
                 ],
               };
             }
