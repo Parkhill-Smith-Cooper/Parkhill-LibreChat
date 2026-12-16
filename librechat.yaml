@@ -1134,6 +1134,9 @@ modelSpecs:
 fileConfig:
   serverFileSizeLimit: 750  # Largest single upload the server accepts
   fileContextSizeLimit: 750  # Total attachment bytes sent to the model per turn
+  # Document text per turn, in characters. Also counts files from earlier messages, so a
+  # chat that passes it fails on every later turn (upstream: 1,000,000).
+  fileContextCharLimit: 10000000
   endpoints:
     default:
       fileLimit: 100  # Files per upload, so a whole folder can be selected at once (upstream: 10)
@@ -1143,6 +1146,11 @@ fileConfig:
     # over `default` for agent chats, and custom endpoints such as LiteLLM "Auto" fall
     # back to it, so it must be overridden explicitly for these limits to apply.
     agents:
+      fileLimit: 100
+      fileSizeLimit: 750
+      totalSizeLimit: 750
+    # Same for the built-in `anthropic` entry, used when a Claude model is picked directly.
+    anthropic:
       fileLimit: 100
       fileSizeLimit: 750
       totalSizeLimit: 750

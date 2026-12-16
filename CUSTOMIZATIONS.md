@@ -74,7 +74,9 @@ are uploaded to the `config` share by `parkhill-deploy.yml` and
 `fileConfig` in `librechat.yaml` raises upload and per-turn attachment limits to 750 MB
 (upstream: 128 MB per turn). With any `fileConfig` present, the configured `fileSizeLimit`
 replaces LibreChat's per-provider PDF caps (10 MB OpenAI-compatible, 32 MB Anthropic), so an
-oversized file now fails at the provider rather than in LibreChat.
+oversized file now fails at the provider rather than in LibreChat. `fileContextCharLimit`
+raises the document text allowed per turn to 10,000,000 characters (upstream: 1,000,000). It
+counts files from earlier messages, so a chat that passes it fails on every later turn.
 
 ### 3. Data layer
 - MongoDB is **external**: Azure Cosmos DB (Mongo vCore). `MONGO_URI` uses
@@ -458,10 +460,10 @@ across big or many documents but weak at "summarize this whole document". Use *U
 for that, and *Run Code* for CSV or Excel. Legacy `.doc`, PowerPoint and scanned PDFs without a
 text layer may not index.
 
-**Limits (`librechat.yaml` `fileConfig`).** `fileLimit: 100` is set on both `default` and
-`agents`. The `agents` block is required: upstream ships a built-in `agents` entry (10 files,
-512 MB) that wins over `default` for agent chats, and custom endpoints such as LiteLLM "Auto"
-fall back to it.
+**Limits (`librechat.yaml` `fileConfig`).** `fileLimit: 100` is set on `default`,
+`agents` and `anthropic`. The last two are required: upstream ships built-in entries for them
+(10 files, 512 MB) that win over `default`. `agents` covers agent chats and custom endpoints
+such as LiteLLM "Auto", which fall back to it; `anthropic` covers Claude models picked directly.
 
 **Large-file ceiling.** LibreChat embeds a file inside its upload request, and Container Apps
 ingress ends a request after about 240 seconds. A file that cannot be extracted and embedded in
