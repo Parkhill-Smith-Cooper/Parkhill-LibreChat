@@ -14,10 +14,14 @@
 ## Organize and extend
 
 * [Projects](projects.md)
-* [Tools and MCP servers](mcp.md)
+* [Tools & MCP Servers](mcp.md)
 * [Skills](skills.md)
 * [Image generation](images.md)
 * [Memories](memories.md)
+
+## HOW TO
+
+* [Use RED in Parkhill AI](how-to/use-red-in-parkhill-ai.md)
 
 ## Help
 
