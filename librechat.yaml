@@ -1185,6 +1185,15 @@ fileConfig:
 # # See the Custom Configuration Guide for more information on Assistants Config:
 # # https://www.librechat.ai/docs/configuration/librechat_yaml/object_structure/assistants_endpoint
 
+# OCR for uploads read as text (scanned PDFs, images, documents the built-in parser
+# finds no text in). Uses Mistral Document AI deployed in Azure AI Foundry; LibreChat
+# has no Azure Document Intelligence strategy. Set OCR_API_KEY and OCR_BASEURL (the
+# Foundry endpoint; "/ocr" is appended when missing) as Container App secrets.
+ocr:
+  strategy: "azure_mistral_ocr"
+  mistralModel: "mistral-document-ai-2512"
+  apiKey: ${OCR_API_KEY}
+  baseURL: "https://ai-parkhillaicentral680148396404.services.ai.azure.com/providers/mistral/azure/ocr"
 
 # Web Search Configuration (optional)
 # webSearch:
