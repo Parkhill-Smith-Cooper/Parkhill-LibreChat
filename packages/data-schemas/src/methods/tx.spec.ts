@@ -1863,6 +1863,44 @@ describe('Google Model Tests', () => {
     expect(getPremiumRate('gemini-4-argon', 'prompt', 900000)).toBeNull();
   });
 
+  it('should apply the Gemini 4 Neon rates', () => {
+    for (const model of ['gemini-4-neon', 'models/gemini-4-neon']) {
+      expect(getValueKey(model, EModelEndpoint.google)).toBe('gemini-4-neon');
+      expect(getMultiplier({ model, tokenType: 'prompt', endpoint: EModelEndpoint.google })).toBe(
+        3,
+      );
+      expect(
+        getMultiplier({ model, tokenType: 'completion', endpoint: EModelEndpoint.google }),
+      ).toBe(15);
+      expect(getCacheMultiplier({ model, cacheType: 'write' })).toBe(3);
+      expect(getCacheMultiplier({ model, cacheType: 'read' })).toBe(0.15);
+    }
+  });
+
+  /** https://aistudio.google.com/docs/pricing#gemini-4-carbon (the cyber variant: Google Cloud pricing) */
+  it('should apply the Gemini 4 Carbon rates at every prompt size', () => {
+    const endpoint = EModelEndpoint.google;
+    for (const model of [
+      'gemini-4-carbon',
+      'models/gemini-4-carbon',
+      'gemini-4-carbon-cyber-permissive',
+    ]) {
+      expect(getValueKey(model, endpoint)).toBe('gemini-4-carbon');
+      for (const inputTokenCount of [1000, 900000]) {
+        expect(getMultiplier({ model, endpoint, inputTokenCount, tokenType: 'prompt' })).toBe(4);
+        expect(getMultiplier({ model, endpoint, inputTokenCount, tokenType: 'completion' })).toBe(
+          20,
+        );
+      }
+      expect(getCacheMultiplier({ model, cacheType: 'write' })).toBe(4);
+      expect(getCacheMultiplier({ model, cacheType: 'read' })).toBe(0.2);
+    }
+  });
+
+  it('should not apply a long-context premium tier to Gemini 4 Neon', () => {
+    expect(getPremiumRate('gemini-4-neon', 'prompt', 900000)).toBeNull();
+  });
+
   it('should apply the introductory Flash rates to Gemini 3.6, 3.7 and 3.8 Flash', () => {
     for (const model of ['gemini-3.6-flash', 'gemini-3.7-flash', 'gemini-3.8-flash']) {
       expect(getMultiplier({ model, tokenType: 'prompt', endpoint: EModelEndpoint.google })).toBe(

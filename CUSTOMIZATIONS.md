@@ -67,9 +67,16 @@ behind the **"Auto"** entry in the model picker. `librechat.yaml` points a custo
 endpoint `LiteLLM` at `http://localhost:4000/v1` and surfaces it through a
 `modelSpecs` entry (`prioritize: true` + `default: true`, so every new chat starts on
 Auto; users can still switch models within a chat). `litellm_hooks.py` (fork-only) sits
-next to it and sends Auto chats with files to gpt-5.4 (§12). All three files
+next to it and sends Auto chats with files to claude-opus-5-5 (§12). All three files
 are uploaded to the `config` share by `parkhill-deploy.yml` and
 `scripts/update-librechat-config.ps1`. Upstream has no such files, so they cannot conflict.
+
+Auto's tiers are `gpt-6.1-terra` (simple), `claude-sonnet-5-5` (medium and fallback),
+`claude-opus-5-5` (complex) and `claude-fable-5-2` (reasoning). `tier_boundaries.simple_medium`
+is lowered from 0.15 to -0.05 because the router scores mostly software vocabulary: proposals,
+building-code questions and engineering calculations score 0.0 and were all sent to the simple
+tier. A model missing from the pinned LiteLLM's built-in model map needs an explicit
+`max_tokens`, or Claude answers are cut off at 4096 tokens.
 
 `fileConfig` in `librechat.yaml` raises upload and per-turn attachment limits to 750 MB
 (upstream: 128 MB per turn). With any `fileConfig` present, the configured `fileSizeLimit`
@@ -384,7 +391,7 @@ AI Usage page could not tie Auto calls to a provider or model.
 **How.**
 1. `litellm.yaml` sets `complexity_router_config.return_raw_model_name: true` (LiteLLM ≥ v1.99;
    the sidecar is pinned to v1.106.6). The response's `model` is then the model that answered
-   (`claude-sonnet-5`, `gpt-5.4-mini`, …) instead of `auto`, on streaming chunks too.
+   (`claude-sonnet-5-5`, `gpt-6.1-terra`, …) instead of `auto`, on streaming chunks too.
 2. LangChain exposes that as `response_metadata.model_name`. `resolveRoutedModel()`
    (`packages/api/src/parkhill/routedModel.ts`) swaps it into the usage for router aliases
    only, so transactions, rates, balances and the per-call usage event all use the real
@@ -418,26 +425,28 @@ aliases to re-tag. If a new router alias is added to `litellm.yaml`, add it here
 
 **History.** Auto rows written before this change stay `model: "auto"`.
 
-### 12. Auto sends chats with files to gpt-5.4 (LiteLLM hook, config only)
+### 12. Auto sends chats with files to claude-opus-5-5 (LiteLLM hook, config only)
 
-**Why.** The complexity router (§2) can pick a Claude tier for a prompt that carries files, and
-Claude rejects requests over ~32 MB of files. OpenAI takes about 50 MB per request.
+**Why.** The complexity router (§2) ignores files, so it can pick an OpenAI tier for a prompt
+that carries them, and OpenAI rejects requests with more than 50 MB of files. Claude accepts
+requests up to 128 MB (base64 included).
 
 **How.** `litellm_hooks.py` (repo root, fork-only) is a LiteLLM pre-call hook, registered by
 `litellm_settings.callbacks` in `litellm.yaml`. Hooks run before the router. When a request for
 `auto` has a document, PDF or image part (`file`, `input_file`, `image_url`, `input_image`,
-`document`) in **any** message, the hook rewrites the model to `gpt-5.4`, a `model_list` entry
-that is not a complexity tier. LibreChat re-sends earlier files on every turn, so a chat stays on
-gpt-5.4 once a file has been added. Text extracted from files (upload as text, file search)
+`document`) in **any** message, the hook rewrites the model to `claude-opus-5-5`
+and skips the router. LibreChat re-sends earlier files on every turn, so a chat stays on
+claude-opus-5-5 once a file has been added. Text extracted from files (upload as text, file search)
 arrives as plain text, so it does not trigger the rule. Any error in the hook leaves the request
 to the router.
 
 **Deploy.** LiteLLM loads the module from the config file's directory, so `litellm_hooks.py` must
 be uploaded to the `config` share next to `litellm.yaml`. `parkhill-deploy.yml` and
-`scripts/update-librechat-config.ps1` both upload it. Billing needs nothing new: the response
-names gpt-5.4, and §11 re-tags usage to it.
+`scripts/update-librechat-config.ps1` both upload it. The hook bypasses
+the router, so it sets the router's "return raw model name" flag itself; the response then names
+claude-opus-5-5, and §11 re-tags usage to it. Recheck that flag when bumping LiteLLM.
 
-**Config.** `AUTO_FILE_MODEL` (optional env var on the `litellm` container, default `gpt-5.4`)
+**Config.** `AUTO_FILE_MODEL` (optional env var on the `litellm` container, default `claude-opus-5-5`)
 changes the target. It must name a `model_list` entry in `litellm.yaml`.
 
 ### 13. File Search (RAG) for large documents and folders (config only)

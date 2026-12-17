@@ -1,4 +1,9 @@
-import { isGeminiHydrogen, getGeminiHydrogenRates } from 'librechat-data-provider';
+import {
+  isGeminiNeon,
+  isGeminiCarbon,
+  isGeminiHydrogen,
+  getGeminiHydrogenRates,
+} from 'librechat-data-provider';
 import type { TGoogleTokenConfig } from 'librechat-data-provider';
 import type { EndpointTokenConfig } from '~/types';
 
@@ -16,6 +21,15 @@ export function getGoogleTokenConfig(
   const rates = key == null ? undefined : configured?.[key];
   if (rates) {
     return { ...rates, read: rates.cacheRead };
+  }
+  const regional = location != null && location !== '' && location !== 'global';
+  if (isGeminiCarbon(model)) {
+    const read = regional ? 0.22 : 0.2;
+    return { prompt: regional ? 4.4 : 4, completion: regional ? 22 : 20, read, cacheRead: read };
+  }
+  if (isGeminiNeon(model)) {
+    const read = regional ? 0.165 : 0.15;
+    return { prompt: regional ? 3.3 : 3, completion: regional ? 16.5 : 15, read, cacheRead: read };
   }
   if (!isGeminiHydrogen(model)) {
     return undefined;
