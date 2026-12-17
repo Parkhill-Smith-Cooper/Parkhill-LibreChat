@@ -564,6 +564,13 @@ mcpServers:
     # bloat, the only real argument for splitting, is handled on the container
     # instead of the full ~300-tool Graph surface.
     #
+    # The container also runs with --discovery (a Container App setting, not in
+    # git). The 124 allowed tools cost about 214k tokens of definitions, more
+    # than the whole context budget, so every chat with this server connected
+    # failed. Discovery exposes only search-tools, get-tool-schema and
+    # execute-tool (about 1k tokens); the allow-list and the confirm gate still
+    # apply to execute-tool. The serverInstructions below explain the flow.
+    #
     # OneDrive files ride on the same server and token for the same reason. The
     # container takes --enabled-tools (an exact ^(?:...)$ allow-list) rather than
     # --preset, because the files preset also carries share-drive-item,
@@ -668,6 +675,13 @@ mcpServers:
 
       These tools cannot delete or share files. If asked, say so and give the
       file's webUrl so the user can do it in OneDrive.
+
+      The tools named above are not called directly. Find one with
+      search-tools, read its parameters with get-tool-schema, then run it with
+      execute-tool, passing its exact name as tool_name. A tool that changes
+      data answers "confirmation_required" until you re-call it with
+      "confirm": true, which you may only do after the user has approved the
+      exact change.
   red:
     # RED, Parkhill's intranet (Synthesis). Auth is per user and fully
     # auto-discovered: the 401 from /mcp points at RED's protected-resource
@@ -1045,6 +1059,10 @@ modelSpecs:
         # LibreChat can't look up "auto" and would fall back to 32k. Every tier model
         # in litellm.yaml takes about 1M; 200k keeps the cost of long chats in check.
         maxContextTokens: 200000
+      # Tool definitions load only when the model finds them with tool_search. With
+      # every connector's tools bound up front, the definitions alone filled the
+      # context budget and chats failed with "Empty messages after pruning".
+      deferLoading: true
 
 # Example modelSpecs configuration showing grouping options
 # The 'group' field organizes model specs in the UI selector:
