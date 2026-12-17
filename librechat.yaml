@@ -1042,8 +1042,8 @@ modelSpecs:
       preset:
         endpoint: 'LiteLLM'
         model: 'auto'
-        # LibreChat can't look up "auto" and would fall back to 32k. 200k fits
-        # every tier model in litellm.yaml (the smallest window among them).
+        # LibreChat can't look up "auto" and would fall back to 32k. Every tier model
+        # in litellm.yaml takes about 1M; 200k keeps the cost of long chats in check.
         maxContextTokens: 200000
 
 # Example modelSpecs configuration showing grouping options

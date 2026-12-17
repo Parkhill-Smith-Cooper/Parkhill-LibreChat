@@ -13,43 +13,54 @@
 # image tag is pinned. Docs: https://docs.litellm.ai/docs/proxy/auto_routing
 
 model_list:
+  # Not a tier: writes the chat titles (`titleModel` in librechat.yaml).
   - model_name: gpt-5.4-mini
     litellm_params:
       model: openai/gpt-5.4-mini
       api_key: os.environ/OPENAI_API_KEY
-  # Not a complexity tier: litellm_hooks.py sends `auto` requests that carry a
-  # document or image here (AUTO_FILE_MODEL), because Claude rejects large files.
-  - model_name: gpt-5.4
+  - model_name: gpt-6.1-terra
     litellm_params:
-      model: openai/gpt-5.4
+      model: openai/gpt-6.1-terra
       api_key: os.environ/OPENAI_API_KEY
-  - model_name: claude-sonnet-5
+  - model_name: claude-sonnet-5-5
     litellm_params:
-      model: anthropic/claude-sonnet-5
+      model: anthropic/claude-sonnet-5-5
       api_key: os.environ/ANTHROPIC_API_KEY
-  - model_name: claude-opus-5
-    litellm_params:
-      model: anthropic/claude-opus-5
-      api_key: os.environ/ANTHROPIC_API_KEY
+  # Also takes every `auto` request that carries a document or image
+  # (AUTO_FILE_MODEL in litellm_hooks.py).
   - model_name: claude-opus-5-5
     litellm_params:
       model: anthropic/claude-opus-5-5
       api_key: os.environ/ANTHROPIC_API_KEY
+  - model_name: claude-fable-5-2
+    litellm_params:
+      model: anthropic/claude-fable-5-2
+      api_key: os.environ/ANTHROPIC_API_KEY
+      # LiteLLM v1.106.6 does not know this model and would cap answers at 4096.
+      max_tokens: 128000
 
   - model_name: auto
     litellm_params:
       model: auto_router/complexity_router
       complexity_router_config:
         tiers:
-          SIMPLE: gpt-5.4-mini
-          MEDIUM: claude-sonnet-5
-          COMPLEX: claude-opus-5
-          REASONING: claude-opus-5-5
+          SIMPLE: gpt-6.1-terra
+          MEDIUM: claude-sonnet-5-5
+          COMPLEX: claude-opus-5-5
+          REASONING: claude-fable-5-2
+        # The router scores mostly software vocabulary, so proposals, code questions
+        # and engineering calculations score 0.0. The default simple_medium of 0.15
+        # sent all of them to SIMPLE; below zero, only greetings and short questions
+        # go there. The other two are LiteLLM's defaults.
+        tier_boundaries:
+          simple_medium: -0.05
+          medium_complex: 0.35
+          complex_reasoning: 0.60
         # Put the model that answered in the response's `model` field (instead of
         # "auto"), so LibreChat bills Auto chats under the real model.
         # See CUSTOMIZATIONS.md §11.
         return_raw_model_name: true
-      complexity_router_default_model: claude-sonnet-5
+      complexity_router_default_model: claude-sonnet-5-5
 
 litellm_settings:
   # LibreChat sends OpenAI-style params (temperature, etc.) that some tier models
@@ -57,7 +68,7 @@ litellm_settings:
   drop_params: true
   # Pre-call hook (litellm_hooks.py, uploaded next to this file): `auto` requests
   # with a document or image in any message skip the complexity router and go to
-  # gpt-5.4. See CUSTOMIZATIONS.md §12.
+  # claude-opus-5-5. See CUSTOMIZATIONS.md §12.
   callbacks: litellm_hooks.proxy_handler_instance
 
 general_settings:
