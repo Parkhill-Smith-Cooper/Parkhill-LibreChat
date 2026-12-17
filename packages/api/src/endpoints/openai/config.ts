@@ -180,11 +180,9 @@ export function getOpenAIConfig(
      * The transform drops `thinkingConfig`, so a selected thinking level reaches
      * the gateway as `reasoning_effort` instead.
      */
+    const resolvedModel = (googleResult.llmConfig as { model?: string }).model;
     const transformed = transformToOpenAIConfig({
-      addParams: stripGeminiFlashBlockedParams(
-        addParams,
-        (googleResult.llmConfig as { model?: string }).model,
-      ),
+      addParams: stripGeminiFlashBlockedParams(addParams, resolvedModel),
       dropParams,
       defaultParams: stripGeminiFlashBlockedParams(defaultParams, resolvedModel),
       inferenceParameters: stripGeminiFlashBlockedParams(inferenceParameters, resolvedModel),
