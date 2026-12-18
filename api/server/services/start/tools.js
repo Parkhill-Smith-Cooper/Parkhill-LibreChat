@@ -7,6 +7,7 @@ const { Tools, ImageVisionTool } = require('librechat-data-provider');
 const {
   getToolkitKey,
   getGitHubCompareCatalogTools,
+  getOneDriveCatalogTools,
   isToolModuleFile,
   oaiToolkit,
   geminiToolkit,
@@ -108,6 +109,8 @@ function loadAndFormatTools({ directory, adminFilter = [], adminIncluded = [] })
   }
 
   tools.push(ImageVisionTool, ...getGitHubCompareCatalogTools(adminIncluded, adminFilter));
+  /** Parkhill fork (CUSTOMIZATIONS.md §15) */
+  tools.push(...(getOneDriveCatalogTools?.(adminIncluded, adminFilter) ?? []));
 
   return tools.reduce((map, tool) => {
     map[tool.function.name] = tool;

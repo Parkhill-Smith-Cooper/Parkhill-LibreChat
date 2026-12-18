@@ -674,9 +674,9 @@ mcpServers:
       time over walking the whole drive.
 
       File content is base64 in both directions. Read and write only small
-      text files this way (md, txt, csv, json, html). When the onedrive_import
-      and onedrive_save tools are available (agents that added them), use them
-      for every other file: onedrive_import copies a OneDrive file into the chat
+      text files this way (md, txt, csv, json, html). Use the onedrive_import
+      and onedrive_save tools, which come with this connector, for every
+      other file: onedrive_import copies a OneDrive file into the chat
       as a regular file, so an image can go straight to an image tool, and
       onedrive_save stores a chat file, such as a generated image, in a folder.
       They take the item, folder and drive ids these tools return. Without

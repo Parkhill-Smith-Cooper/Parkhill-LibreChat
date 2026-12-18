@@ -125,3 +125,29 @@ export function getOneDriveAttachment(
     conversationId: metadata?.thread_id,
   };
 }
+
+export interface OneDriveCatalogTool {
+  type: 'function';
+  function: { name: OneDriveToolName; description: string; parameters: ExtendedJsonSchema };
+}
+
+/**
+ * The startup tool catalog entries. The Tool Library lists a manifest tool only when the
+ * catalog has it, so without these the tools load at run time but cannot be added to an agent.
+ * Honors `includedTools` / `filteredTools` like the other built-in tools.
+ */
+export function getOneDriveCatalogTools(
+  included: string[],
+  filtered: string[],
+): OneDriveCatalogTool[] {
+  return ONEDRIVE_TOOL_NAMES.filter((name) =>
+    included.length > 0 ? included.includes(name) : !filtered.includes(name),
+  ).map((name) => ({
+    type: 'function',
+    function: {
+      name,
+      description: ONEDRIVE_TOOL_DEFINITIONS[name].description,
+      parameters: ONEDRIVE_TOOL_DEFINITIONS[name].schema,
+    },
+  }));
+}

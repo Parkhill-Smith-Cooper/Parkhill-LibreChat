@@ -140,6 +140,7 @@ import { getGoogleInputTokenLimit } from '~/endpoints/google/llm';
 import { ContentFilterError } from '../middleware/contentFilter';
 import { resolveToolRoleGrants } from '~/tools/rolePermissions';
 import { createRequestAgentExecutionContext } from './runtime';
+import { withOneDriveTools } from '~/parkhill/onedrive/tools';
 import { resolveTurnDeliveryRouting } from './files/delivery';
 import { filterFilesByEndpointRuntimeConfig } from '~/files';
 import { isFatalAgentInitializationError } from './errors';
@@ -1403,6 +1404,8 @@ export async function initializeAgent(
       agent.tool_options = healedKeys.toolOptions;
     }
   }
+  /** Parkhill fork (CUSTOMIZATIONS.md §15): Microsoft 365 agents get the OneDrive tools. */
+  agent.tools = withOneDriveTools(agent.tools);
 
   /**
    * An agent saved under another spelling of a folded endpoint name (`Ollama`) runs on the
