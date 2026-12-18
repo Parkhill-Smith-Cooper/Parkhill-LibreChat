@@ -721,14 +721,14 @@ mcpServers:
   # Servers builder), where it is shared with the ADMIN role only. Do not
   # re-add it here - that would expose the observability data to all users.
   parkhill-tech-hub:
-    # Read-only Apps + Ideas data from the Tech Hub (parkhill-web-hub backend,
+    # Read-only Apps, Ideas and Learning data from the Tech Hub (parkhill-web-hub backend,
     # backend/routes/mcp.js). Auth is per user via Entra On-Behalf-Of: LibreChat
     # exchanges the signed-in user's token for one scoped to the Tech Hub API, so
     # the Hub sees the real user and their Tech Hub app roles (Admin included).
     # Needs a one-time API permission on LibreChat's app registration:
     # Tech Hub API (1cb8ec0f-...) -> access_as_user, delegated, admin-consented.
     title: Parkhill Tech Hub
-    description: Company-approved apps and the Ideas board (read-only)
+    description: Company-approved apps, the Ideas board and Learning sessions (read-only)
     type: streamable-http
     url: https://parkhill-tech-hub-backend-djfccfd9d6btckgd.centralus-01.azurewebsites.net/mcp
     obo:
