@@ -565,6 +565,24 @@ nor tokens appear in logs or in what the model is told.
 **Guards.** `packages/api` → `src/parkhill/onedrive` (registry entries), `api` →
 `parkhillOneDrive.spec.js` (manifest entries, `handleTools` constructors, callback hook).
 
+### 16. Parkhill Docs MCP server (config + stdio script)
+
+The `parkhill-docs` entry in `librechat.yaml` runs `node parkhill/docs-mcp/main.mjs`, our own
+stdio server for docs.parkhill.com (GitBook site `Parkhill Docs`). **No LibreChat source is
+touched.** The image already contains the script (`COPY . .`) and its only dependencies,
+`@modelcontextprotocol/sdk` and `zod`, which `api` ships.
+
+**Why not a package.** `gitbook-mcp` searches one space per call and needs a default space, so
+models stalled on "No space ID provided". The org has ~100 spaces and the site publishes 41.
+Our server searches the whole organization in one call and keeps only the site's spaces, read
+fresh from the site structure every 10 minutes. The site's own `/~gitbook/mcp` is behind
+visitor auth, so LibreChat cannot use it.
+
+**Shared token.** `GITBOOK_API_TOKEN` (read-only personal token) can read every space in the
+organization; the server refuses any space or link that is not on the site. Env:
+`GITBOOK_API_TOKEN` (secret), `GITBOOK_ORGANIZATION_ID`, `GITBOOK_SITE_ID` (`site_6HNHM`). Tests:
+`node --test parkhill/docs-mcp/docs.test.mjs`.
+
 ---
 
 ## Things we must NOT do
