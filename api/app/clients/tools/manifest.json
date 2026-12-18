@@ -78,6 +78,20 @@
     "authConfig": []
   },
   {
+    "name": "OneDrive: Import File",
+    "pluginKey": "onedrive_import",
+    "description": "Parkhill: copy a OneDrive or SharePoint file into the chat as a regular file, ready for image tools. Uses the user's Microsoft 365 connection.",
+    "agentsOnly": true,
+    "authConfig": []
+  },
+  {
+    "name": "OneDrive: Save File",
+    "pluginKey": "onedrive_save",
+    "description": "Parkhill: save a chat file, such as a generated image, to a OneDrive or SharePoint folder. Uses the user's Microsoft 365 connection.",
+    "agentsOnly": true,
+    "authConfig": []
+  },
+  {
     "name": "Calculator",
     "pluginKey": "calculator",
     "description": "Perform simple and complex mathematical calculations.",

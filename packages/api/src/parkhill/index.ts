@@ -17,6 +17,7 @@ export * from './middleware';
 export * from './folders';
 export * from './downloads';
 export * from './routedModel';
+export * from './onedrive';
 
 /**
  * Parkhill fork: wires the Fabric project list, the conversation-project store,

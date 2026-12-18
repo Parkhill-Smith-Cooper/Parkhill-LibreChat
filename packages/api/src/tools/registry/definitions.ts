@@ -5,6 +5,7 @@ import {
 } from '@librechat/agents';
 import type { ExtendedJsonSchema } from './schema';
 import { AskUserQuestionToolDefinition } from '~/agents/hitl/askUserQuestionTool';
+import { ONEDRIVE_TOOL_DEFINITIONS } from '~/parkhill/onedrive/definitions';
 import { geminiToolkit } from '~/tools/toolkits/gemini';
 import { oaiToolkit } from '~/tools/toolkits/oai';
 
@@ -386,6 +387,9 @@ export const toolDefinitions: Record<string, ToolRegistryDefinition> = {
     toolType: 'builtin',
     responseFormat: geminiToolkit.gemini_image_gen.responseFormat,
   },
+  /** Parkhill fork (CUSTOMIZATIONS.md §15) */
+  onedrive_import: { ...ONEDRIVE_TOOL_DEFINITIONS.onedrive_import, toolType: 'builtin' },
+  onedrive_save: { ...ONEDRIVE_TOOL_DEFINITIONS.onedrive_save, toolType: 'builtin' },
 };
 
 /**

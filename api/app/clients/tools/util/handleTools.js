@@ -68,6 +68,7 @@ const {
 } = require('~/server/services/MCP');
 const { getMCPRequestContext } = require('~/server/services/MCPRequestContext');
 const { createOpenIDSessionTokenProvider } = require('~/server/services/OpenIDSessionRefresh');
+const { createParkhillOneDriveTool } = require('~/server/services/ParkhillOneDrive');
 const { createFileSearchTool, primeFiles: primeSearchFiles } = require('./fileSearch');
 const { primeFiles: primeCodeFiles } = require('~/server/services/Files/Code/process');
 const { loadAuthValues } = require('~/server/services/Tools/credentials');
@@ -161,6 +162,9 @@ const loadTools = async ({
   };
 
   const customConstructors = {
+    /** Parkhill fork (CUSTOMIZATIONS.md §15) */
+    onedrive_import: () => createParkhillOneDriveTool('onedrive_import', { req: options.req }),
+    onedrive_save: () => createParkhillOneDriveTool('onedrive_save', { req: options.req }),
     github_compare: () =>
       createGitHubCompareTool({
         config: options.req?.config?.githubCompare,
