@@ -567,6 +567,7 @@ These are env vars rather than `librechat.yaml` fields so the fork adds nothing 
 | `api/app/clients/tools/manifest.json` | **edited** | Two entries, before `calculator` |
 | `packages/api/src/tools/registry/definitions.ts` | **edited** | One import, two entries at the end of `toolDefinitions` |
 | `api/app/clients/tools/util/handleTools.js` | **edited** | One `require`, two lines at the top of `customConstructors` |
+| `api/server/services/start/tools.js` | **edited** | `getOneDriveCatalogTools` in the `@librechat/api` import, one `tools.push` after the GitHub Compare one: the Tool Library lists only tools in this startup catalog |
 | `api/server/controllers/agents/callbacks.js` | **edited** | `getOneDriveAttachment` in the `@librechat/api` import, one block in `createToolEndCallback` before the `output.artifact.content` image branch |
 
 The imported file is stored through upstream's `uploadImageBuffer(..., resize: false)` with
@@ -581,6 +582,9 @@ nor tokens appear in logs or in what the model is told.
   often, so expect occasional conflicts in the lines around ours. Keep both sides: upstream's
   new entries and our two. If upstream renames `customConstructors`, `toolDefinitions` or the
   manifest format, move our entries to the new place. The guard specs say what is missing.
+- **`start/tools.js`.** If the OneDrive tools vanish from the agent builder's Tool Library
+  but old agents still run them, this line was lost. Put it back next to upstream's other
+  catalog entries (`getGitHubCompareCatalogTools`).
 - **`callbacks.js`.** If upstream restructures `createToolEndCallback`, put our block back
   where tool artifacts are turned into attachments, before image handling. It needs `output`,
   `metadata`, `res`, `streamId`, `jobCreatedAt`, `writeAttachment` and `artifactPromises`.
@@ -594,7 +598,8 @@ nor tokens appear in logs or in what the model is told.
   delete this section's files and edits.
 
 **Guards.** `packages/api` → `src/parkhill/onedrive` (registry entries), `api` →
-`parkhillOneDrive.spec.js` (manifest entries, `handleTools` constructors, callback hook).
+`parkhillOneDrive.spec.js` (manifest entries, `handleTools` constructors, callback hook) and
+`services/start/__tests__/parkhillOneDriveCatalog.spec.js` (startup catalog and Tool Library listing).
 
 ### 16. Parkhill Docs MCP server (config + stdio script)
 
@@ -651,9 +656,9 @@ branch: `./scripts/update-from-upstream.ps1 -Ref v0.8.9` (that is how v0.8.9 cam
 - Validate `librechat.yaml` against the new schema and bump its `version:` to upstream's
   `CONFIG_VERSION` (`packages/data-provider/src/config.ts`).
 - Run the guard specs: `client` → `src/components/Parkhill` and `Error.spec`;
-  `packages/api` → `src/parkhill`; `api` → `parkhillRoutedModel` and `parkhillOneDrive`.
-- If `manifest.json`, `tools/registry/definitions.ts`, `handleTools.js` or `callbacks.js`
-  conflicted, follow §15's "Merge conflicts with upstream" before resolving.
+  `packages/api` → `src/parkhill`; `api` → `parkhillRoutedModel`, `parkhillOneDrive` and `parkhillOneDriveCatalog`.
+- If `manifest.json`, `tools/registry/definitions.ts`, `handleTools.js`, `start/tools.js` or
+  `callbacks.js` conflicted, follow §15's "Merge conflicts with upstream" before resolving.
 - Read upstream's `UPGRADING.md` diff for migrations to run after deploy.
 
 **Windows-only test gotcha.** If client specs fail en masse with
