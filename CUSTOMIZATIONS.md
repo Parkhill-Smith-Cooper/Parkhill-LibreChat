@@ -340,8 +340,16 @@ update the mock, not the assertion.
 ### 8. Tech Hub MCP server (config only)
 
 The `parkhill-tech-hub` entry in `librechat.yaml` gives chats read-only access to the Tech Hub's
-Apps and Ideas data. The server lives in `parkhill-web-hub` (`backend/routes/mcp.js`), so
-**no LibreChat source is touched**.
+Apps, Ideas and Learning data. The server lives in `parkhill-web-hub` (`backend/mcp/server.js`,
+served by `backend/routes/mcp.js`), so **no LibreChat source is touched**; new tools there show up
+in chat once the Hub backend is deployed.
+
+**Learning tools.** `list_learning_sessions` (upcoming by default; also submitted and completed,
+with search, sector, software and date filters) and `get_learning_session` (description, Teams
+link, recording, counts) read the Learning page's training topics. They never write: a session
+that has ended is reported as Completed without flipping it, and signing up happens through the
+session's `registerUrl` on the Hub, not from chat. Attendee names and registrant ids are not
+returned.
 
 **Auth.** The entry uses `obo:`. LibreChat exchanges the signed-in user's Entra token for one
 scoped to the Tech Hub API (`api://1cb8ec0f-.../access_as_user`). The Hub validates it like any
