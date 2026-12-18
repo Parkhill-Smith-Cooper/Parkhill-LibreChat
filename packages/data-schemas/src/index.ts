@@ -177,8 +177,14 @@ export {
   backfillMCPServerNormalizedNames,
   backfillSearchTokens,
   warnOnMissingSearchTokens,
+  rotateCredentialKeys,
 } from './migrations';
-export type { SearchTokenBackfillResult } from './migrations';
+export type {
+  CredentialKeySet,
+  CredentialRotationResult,
+  CredentialRotationFailure,
+  SearchTokenBackfillResult,
+} from './migrations';
 
 export { createBrowserSetupStore, createBrowserSetupBackend } from './methods/browserSetup';
 export type * from './types/browserSetup';

@@ -492,9 +492,32 @@ with 1.5 CPU / 3 GiB (it was OOM-killed at 1 GiB) and `EMBEDDING_BATCH_SIZE=500`
 `EMBEDDING_MAX_QUEUE_SIZE=3`, `PARALLEL_EXECUTION=2`. See `RELEASE.md`. Upgrade the image on
 purpose: newer rag-api releases change how chunk ownership (`user_id`) is checked.
 
-### 15. OneDrive file bridge tools (code, mostly new files)
+### 14. Encryption key rotation (code, new files)
 
-<!-- §14 (encryption key rotation) arrives with PR #15. -->
+**What it is.** `CREDS_KEY` and `CREDS_IV` encrypt saved secrets in MongoDB: MCP sign-in tokens,
+plugin credentials, API keys on user-added MCP servers, and more. Upstream has no way to change
+them. Swapping the values alone breaks every saved secret, and `v3` (AES-CTR) values decrypt
+into garbage without an error. `rotateCredentialKeys` in
+`packages/data-schemas/src/migrations/credsRotation.ts` re-encrypts each value from the old key
+to the new one, keeping its format. It verifies every value before writing it, and it never logs
+values. `config/rotate-creds.js` runs it.
+
+**Runbook.**
+1. Generate keys with `openssl rand -hex 32` (key) and `openssl rand -hex 16` (IV). Store them in
+   the password manager.
+2. Set `OLD_CREDS_KEY`, `OLD_CREDS_IV`, `NEW_CREDS_KEY` and `NEW_CREDS_IV` in the shell, never as
+   arguments. Run `npm run build:data-schemas`, then `npm run rotate:creds:dry-run` (read-only).
+   It must report 0 failures and 0 `unsupported`.
+3. Stop the local app and deactivate the prod revision. Run `npm run rotate:creds`.
+4. Set the `creds-key` and `creds-iv` Container App secrets to the new values. Reactivate and
+   restart the revision, and update the local `.env`.
+5. Check that startup logs no longer say "Legacy default value". Then test an Outlook MCP call.
+
+A rerun is safe: the `librechatCredentialRotation` journal skips values that were already rotated.
+Delete that collection when you are done. The run also deletes the short-lived
+`openidrefreshflights` and `refreshtokenbridges` records.
+
+### 15. OneDrive file bridge tools (code, mostly new files)
 
 **What it is.** Two built-in agent tools that move files between a user's OneDrive or
 SharePoint and the chat without passing the file through the conversation:

@@ -4,3 +4,9 @@ export { createMCPAuthorityLookupIndexes } from './mcpAuthorityIndexes';
 export { MCPServerNameMigrationError, backfillMCPServerNormalizedNames } from './mcpServerNames';
 export { backfillSearchTokens, warnOnMissingSearchTokens } from './searchTokens';
 export type { SearchTokenBackfillResult } from './searchTokens';
+export { rotateCredentialKeys } from './credsRotation';
+export type {
+  CredentialKeySet,
+  CredentialRotationResult,
+  CredentialRotationFailure,
+} from './credsRotation';
