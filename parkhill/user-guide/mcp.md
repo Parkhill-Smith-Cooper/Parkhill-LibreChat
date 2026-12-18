@@ -14,7 +14,7 @@ them.
 | **RED** | Parkhill's RED intranet. |
 | **Parkhill Tech Hub** | Company-approved apps and the Ideas board (read-only). |
 | **Pirros** | Parkhill's Pirros library of details, families and standards. |
-| **Parkhill Docs** | This guide and other Parkhill documentation. |
+| **Parkhill Docs** | Every guide on docs.parkhill.com: Revit, drawing standards, this guide and more. Answers link to the pages they used. |
 | **Revit, SketchUp, Rhino** | The model open on **your own workstation**. Needs the Parkhill desktop connector installed and running. |
 
 The list may grow. The MCP menu in the message box always shows what you can use.

@@ -423,14 +423,26 @@ mcpServers:
   #     - /app/uploads
   #   timeout: 60000
   parkhill-docs:
+    # Parkhill Docs (docs.parkhill.com), the published GitBook site, through our
+    # own stdio server (parkhill/docs-mcp). One search covers every space on the
+    # site; spaces outside it (drafts, archives, personal spaces) are refused even
+    # though the token can read them. The site's own /~gitbook/mcp is behind
+    # visitor auth, so LibreChat cannot use it.
+    #
+    # The token is SHARED: every user can read the whole site, and GitBook sees the
+    # token, not the person. Read-only personal tokens are enough.
+    title: Parkhill Docs
+    description: Parkhill's how-to guides and standards on docs.parkhill.com
     type: stdio
-    command: npx
+    command: node
     args:
-      - -y
-      - "gitbook-mcp@1.0.4"
+      - parkhill/docs-mcp/main.mjs
     env:
       GITBOOK_API_TOKEN: "${GITBOOK_API_TOKEN}"
-    timeout: 120000
+      GITBOOK_ORGANIZATION_ID: "${GITBOOK_ORGANIZATION_ID}"
+      GITBOOK_SITE_ID: "${GITBOOK_SITE_ID}"
+    timeout: 60000
+    serverInstructions: true
   revit-mcp:
     # Routes to the per-user desktop connector via the chat-ui backend's MCP
     # facade. x-user-id is the user's email; the desktop connector registers
