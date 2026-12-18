@@ -484,6 +484,87 @@ with 1.5 CPU / 3 GiB (it was OOM-killed at 1 GiB) and `EMBEDDING_BATCH_SIZE=500`
 `EMBEDDING_MAX_QUEUE_SIZE=3`, `PARALLEL_EXECUTION=2`. See `RELEASE.md`. Upgrade the image on
 purpose: newer rag-api releases change how chunk ownership (`user_id`) is checked.
 
+### 15. OneDrive file bridge tools (code, mostly new files)
+
+<!-- §14 (encryption key rotation) arrives with PR #15. -->
+
+**What it is.** Two built-in agent tools that move files between a user's OneDrive or
+SharePoint and the chat without passing the file through the conversation:
+
+- **`onedrive_import`** ("OneDrive: Import File"): downloads a drive item and saves it as an
+  ordinary chat file, attached to the reply. Images get their width and height recorded, so
+  `image_edit_oai` and `gemini_image_gen` accept the returned `file_id` in `image_ids`. Run Code
+  provisions files attached to earlier replies in the thread, so it should see the file from the
+  next turn on (not yet checked end to end).
+- **`onedrive_save`** ("OneDrive: Save File"): uploads a chat file (a generated image, an
+  upload, a Run Code output or an imported file) to a folder. It is found by `file_id`, or by
+  name among the conversation's files. Files over 4 MiB go up in 10 MiB chunks through an
+  upload session. It never overwrites: Graph's `conflictBehavior=rename` adds a number instead.
+
+The Microsoft 365 MCP server (`outlook-mcp`) still does the browsing: the model finds the
+item, folder and drive ids with `list-folder-files` or `search-onedrive-files`, then calls
+these tools. Its `download-bytes` and `upload-file-content` send base64 through the chat,
+which is why a 4.7 MB render could not reach the image tool.
+
+**How users get them.** Add the tools to an agent in the agent builder (they are
+`agentsOnly`). They reuse the agent user's Microsoft 365 connection: the MCP OAuth token
+stored for `outlook-mcp`, scope `Files.ReadWrite` (own OneDrive and the SharePoint sites the
+user can open). There is no extra sign-in. While `offline_access` stays out of that scope
+(see the `outlook-mcp` comment in `librechat.yaml`), the token lasts about an hour; the tools
+then answer `not_connected` and the model asks the user to reconnect.
+
+**Settings (env, optional).**
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `PARKHILL_ONEDRIVE_MCP_SERVER` | `outlook-mcp` | MCP server whose stored sign-in the tools use |
+| `PARKHILL_ONEDRIVE_MAX_MB` | `50` | Largest file either tool moves |
+
+These are env vars rather than `librechat.yaml` fields so the fork adds nothing to upstream's
+`configSchema`.
+
+**Code.**
+
+| File | Upstream? | What |
+|---|---|---|
+| `packages/api/src/parkhill/onedrive/definitions.ts` | new | Names, JSON schemas, descriptions, reply-attachment helper |
+| `packages/api/src/parkhill/onedrive/graph.ts` | new | Microsoft Graph calls: item, download, simple and chunked upload |
+| `packages/api/src/parkhill/onedrive/tools.ts` | new | The two tools, token lookup, env config |
+| `packages/api/src/parkhill/onedrive/onedrive.spec.ts` | new | Unit tests + registry guard |
+| `api/server/services/ParkhillOneDrive.js` | new | Hands the tools the app's storage and DB methods |
+| `api/server/controllers/agents/__tests__/parkhillOneDrive.spec.js` | new | Guard for the upstream hooks below |
+| `api/app/clients/tools/manifest.json` | **edited** | Two entries, before `calculator` |
+| `packages/api/src/tools/registry/definitions.ts` | **edited** | One import, two entries at the end of `toolDefinitions` |
+| `api/app/clients/tools/util/handleTools.js` | **edited** | One `require`, two lines at the top of `customConstructors` |
+| `api/server/controllers/agents/callbacks.js` | **edited** | `getOneDriveAttachment` in the `@librechat/api` import, one block in `createToolEndCallback` before the `output.artifact.content` image branch |
+
+The imported file is stored through upstream's `uploadImageBuffer(..., resize: false)` with
+context `message_attachment`. That function accepts any buffer when `resize` is off, and it
+applies the normal file strategy, retention expiry and cleanup. Graph download and upload-session
+links are pre-authenticated, so the code calls them without the bearer token, and neither links
+nor tokens appear in logs or in what the model is told.
+
+**Merge conflicts with upstream: what to do.**
+
+- **`manifest.json` / `definitions.ts` / `handleTools.js`.** These are lists upstream edits
+  often, so expect occasional conflicts in the lines around ours. Keep both sides: upstream's
+  new entries and our two. If upstream renames `customConstructors`, `toolDefinitions` or the
+  manifest format, move our entries to the new place. The guard specs say what is missing.
+- **`callbacks.js`.** If upstream restructures `createToolEndCallback`, put our block back
+  where tool artifacts are turned into attachments, before image handling. It needs `output`,
+  `metadata`, `res`, `streamId`, `jobCreatedAt`, `writeAttachment` and `artifactPromises`.
+  The call is optional-chained (`getOneDriveAttachment?.(...)`) so upstream specs that mock
+  `@librechat/api` without it keep passing.
+- **A type error in `packages/api/src/parkhill/onedrive`** after a merge means an upstream helper we
+  call changed: `MCPTokenStorage.getTokens`, `resolveDownloadPath`, `uploadImageBuffer`, a
+  strategy's `getDownloadStream`, or `getFiles`/`getMessages`/`findToken`. Adapt our call; do
+  not patch upstream.
+- **If upstream ships its own OneDrive import/export**, compare it, switch the agents to it and
+  delete this section's files and edits.
+
+**Guards.** `packages/api` → `src/parkhill/onedrive` (registry entries), `api` →
+`parkhillOneDrive.spec.js` (manifest entries, `handleTools` constructors, callback hook).
+
 ---
 
 ## Things we must NOT do
@@ -521,7 +602,9 @@ branch: `./scripts/update-from-upstream.ps1 -Ref v0.8.9` (that is how v0.8.9 cam
 - Validate `librechat.yaml` against the new schema and bump its `version:` to upstream's
   `CONFIG_VERSION` (`packages/data-provider/src/config.ts`).
 - Run the guard specs: `client` → `src/components/Parkhill` and `Error.spec`;
-  `packages/api` → `src/parkhill`; `api` → `parkhillRoutedModel`.
+  `packages/api` → `src/parkhill`; `api` → `parkhillRoutedModel` and `parkhillOneDrive`.
+- If `manifest.json`, `tools/registry/definitions.ts`, `handleTools.js` or `callbacks.js`
+  conflicted, follow §15's "Merge conflicts with upstream" before resolving.
 - Read upstream's `UPGRADING.md` diff for migrations to run after deploy.
 
 **Windows-only test gotcha.** If client specs fail en masse with

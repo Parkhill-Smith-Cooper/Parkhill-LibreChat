@@ -44,6 +44,7 @@ const {
   resolveRoutedModel,
   stampCommandExecutor,
   writeGuarded,
+  getOneDriveAttachment,
 } = require('@librechat/api');
 const { processFileCitations } = require('~/server/services/Files/Citations');
 const { processCodeOutput, runPreviewFinalize } = require('~/server/services/Files/Code/process');
@@ -994,6 +995,16 @@ function createToolEndCallback({ req, res, artifactPromises, streamId = null, jo
           return null;
         }),
       );
+    }
+
+    /** Parkhill fork (CUSTOMIZATIONS.md §15): a file copied in from OneDrive. */
+    const oneDriveAttachment = getOneDriveAttachment?.(output, metadata);
+    if (oneDriveAttachment) {
+      if (streamId || res.headersSent) {
+        writeAttachment(res, streamId, oneDriveAttachment, jobCreatedAt);
+      }
+      artifactPromises.push(Promise.resolve(oneDriveAttachment));
+      return;
     }
 
     if (output.artifact.content) {

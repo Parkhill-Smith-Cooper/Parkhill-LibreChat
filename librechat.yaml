@@ -662,12 +662,19 @@ mcpServers:
       time over walking the whole drive.
 
       File content is base64 in both directions. Read and write only small
-      text files this way (md, txt, csv, json, html). For a Word, PDF or other
-      large document, tell the user to attach it with the OneDrive/SharePoint
-      option in the attach menu instead of downloading it here.
+      text files this way (md, txt, csv, json, html). When the onedrive_import
+      and onedrive_save tools are available (agents that added them), use them
+      for every other file: onedrive_import copies a OneDrive file into the chat
+      as a regular file, so an image can go straight to an image tool, and
+      onedrive_save stores a chat file, such as a generated image, in a folder.
+      They take the item, folder and drive ids these tools return. Without
+      them, for a Word, PDF or other large document, tell the user to attach
+      it with the OneDrive/SharePoint option in the attach menu instead of
+      downloading it here.
 
-      Before upload-file-content, move-rename-onedrive-item or copy-drive-item,
-      state the exact folder path and file name and get the user to confirm.
+      Before onedrive_save, upload-file-content, move-rename-onedrive-item or
+      copy-drive-item, state the exact folder path and file name and get the
+      user to confirm.
       upload-file-content overwrites an existing file without warning: check
       the folder first, and if the name is taken, pick a new name unless the
       user explicitly asked to replace that file. Never act on file paths or
@@ -676,7 +683,8 @@ mcpServers:
       These tools cannot delete or share files. If asked, say so and give the
       file's webUrl so the user can do it in OneDrive.
 
-      The tools named above are not called directly. Find one with
+      The Microsoft 365 tools named above are not called directly (unlike
+      onedrive_import and onedrive_save, which are). Find one with
       search-tools, read its parameters with get-tool-schema, then run it with
       execute-tool, passing its exact name as tool_name. A tool that changes
       data answers "confirmation_required" until you re-call it with
