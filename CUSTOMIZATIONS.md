@@ -537,12 +537,15 @@ item, folder and drive ids with `list-folder-files` or `search-onedrive-files`, 
 these tools. Its `download-bytes` and `upload-file-content` send base64 through the chat,
 which is why a 4.7 MB render could not reach the image tool.
 
-**How users get them.** Add the tools to an agent in the agent builder (they are
-`agentsOnly`). They reuse the agent user's Microsoft 365 connection: the MCP OAuth token
-stored for `outlook-mcp`, scope `Files.ReadWrite` (own OneDrive and the SharePoint sites the
-user can open). There is no extra sign-in. While `offline_access` stays out of that scope
-(see the `outlook-mcp` comment in `librechat.yaml`), the token lasts about an hour; the tools
-then answer `not_connected` and the model asks the user to reconnect.
+**How users get them.** Automatically: any agent or chat that uses the Microsoft 365 server
+(`outlook-mcp`, whole server or any of its tools) gets both tools at run time, through
+`withOneDriveTools` in `initializeAgent`. They can also be added by hand in the agent builder's
+Tool Library (they are `agentsOnly`), which agents without Microsoft 365 need. Either way they
+reuse the user's Microsoft 365 connection, the MCP OAuth token stored for `outlook-mcp`, with scope
+`Files.ReadWrite` (own OneDrive and the SharePoint sites the user can open). There is no extra
+sign-in. While `offline_access` stays out of that scope (see the `outlook-mcp` comment in
+`librechat.yaml`), the token lasts about an hour; the tools then answer `not_connected` and the
+model asks the user to reconnect.
 
 **Settings (env, optional).**
 
@@ -550,6 +553,7 @@ then answer `not_connected` and the model asks the user to reconnect.
 |---|---|---|
 | `PARKHILL_ONEDRIVE_MCP_SERVER` | `outlook-mcp` | MCP server whose stored sign-in the tools use |
 | `PARKHILL_ONEDRIVE_MAX_MB` | `50` | Largest file either tool moves |
+| `PARKHILL_ONEDRIVE_AUTO_ADD` | `true` | `false` stops adding the tools to Microsoft 365 agents automatically |
 
 These are env vars rather than `librechat.yaml` fields so the fork adds nothing to upstream's
 `configSchema`.
@@ -567,6 +571,7 @@ These are env vars rather than `librechat.yaml` fields so the fork adds nothing 
 | `api/app/clients/tools/manifest.json` | **edited** | Two entries, before `calculator` |
 | `packages/api/src/tools/registry/definitions.ts` | **edited** | One import, two entries at the end of `toolDefinitions` |
 | `api/app/clients/tools/util/handleTools.js` | **edited** | One `require`, two lines at the top of `customConstructors` |
+| `packages/api/src/agents/initialize.ts` | **edited** | One import, one line after the MCP tool-key heal in `initializeAgent`: `agent.tools = withOneDriveTools(agent.tools);` |
 | `api/server/services/start/tools.js` | **edited** | `getOneDriveCatalogTools` in the `@librechat/api` import, one `tools.push` after the GitHub Compare one: the Tool Library lists only tools in this startup catalog |
 | `api/server/controllers/agents/callbacks.js` | **edited** | `getOneDriveAttachment` in the `@librechat/api` import, one block in `createToolEndCallback` before the `output.artifact.content` image branch |
 
@@ -582,6 +587,10 @@ nor tokens appear in logs or in what the model is told.
   often, so expect occasional conflicts in the lines around ours. Keep both sides: upstream's
   new entries and our two. If upstream renames `customConstructors`, `toolDefinitions` or the
   manifest format, move our entries to the new place. The guard specs say what is missing.
+- **`agents/initialize.ts`.** Upstream rewrites `initializeAgent` often. Keep our line after the
+  point where `agent.tools` is final (after the MCP key heal) and before tools are loaded
+  (`callLoadTools`). If it is lost, Microsoft 365 agents silently stop getting the tools; the
+  guard in `onedrive.spec.ts` fails.
 - **`start/tools.js`.** If the OneDrive tools vanish from the agent builder's Tool Library
   but old agents still run them, this line was lost. Put it back next to upstream's other
   catalog entries (`getGitHubCompareCatalogTools`).
@@ -597,7 +606,7 @@ nor tokens appear in logs or in what the model is told.
 - **If upstream ships its own OneDrive import/export**, compare it, switch the agents to it and
   delete this section's files and edits.
 
-**Guards.** `packages/api` → `src/parkhill/onedrive` (registry entries), `api` →
+**Guards.** `packages/api` → `src/parkhill/onedrive` (registry entries, `initializeAgent` line), `api` →
 `parkhillOneDrive.spec.js` (manifest entries, `handleTools` constructors, callback hook) and
 `services/start/__tests__/parkhillOneDriveCatalog.spec.js` (startup catalog and Tool Library listing).
 
@@ -657,8 +666,8 @@ branch: `./scripts/update-from-upstream.ps1 -Ref v0.8.9` (that is how v0.8.9 cam
   `CONFIG_VERSION` (`packages/data-provider/src/config.ts`).
 - Run the guard specs: `client` → `src/components/Parkhill` and `Error.spec`;
   `packages/api` → `src/parkhill`; `api` → `parkhillRoutedModel`, `parkhillOneDrive` and `parkhillOneDriveCatalog`.
-- If `manifest.json`, `tools/registry/definitions.ts`, `handleTools.js`, `start/tools.js` or
-  `callbacks.js` conflicted, follow §15's "Merge conflicts with upstream" before resolving.
+- If `manifest.json`, `tools/registry/definitions.ts`, `handleTools.js`, `start/tools.js`,
+  `agents/initialize.ts` or `callbacks.js` conflicted, follow §15's "Merge conflicts with upstream" before resolving.
 - Read upstream's `UPGRADING.md` diff for migrations to run after deploy.
 
 **Windows-only test gotcha.** If client specs fail en masse with

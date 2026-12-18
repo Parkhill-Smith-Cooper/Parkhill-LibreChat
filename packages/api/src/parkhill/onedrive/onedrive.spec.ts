@@ -1,4 +1,6 @@
 import sharp from 'sharp';
+import { resolve } from 'path';
+import { readFileSync } from 'fs';
 import { Readable } from 'stream';
 import type { ToolMessage } from '@librechat/agents/langchain/messages';
 import type { ChatFile, OneDriveToolDeps, StoreChatFileInput } from './tools';
@@ -9,12 +11,17 @@ import {
   ONEDRIVE_IMPORT_TOOL,
   getOneDriveAttachment,
 } from './definitions';
-import { createOneDriveTool, getOneDriveConfig, createOneDriveTokenGetter } from './tools';
+import {
+  withOneDriveTools,
+  getOneDriveConfig,
+  createOneDriveTool,
+  createOneDriveTokenGetter,
+} from './tools';
 import { MCPTokenStorage, ReauthenticationRequiredError } from '~/mcp/oauth/tokens';
 import { OneDriveError, UPLOAD_CHUNK_SIZE, createGraphClient } from './graph';
 import { getToolDefinition } from '~/tools/registry/definitions';
 
-const config = { serverName: 'outlook-mcp', maxBytes: 1024 * 1024 };
+const config = { serverName: 'outlook-mcp', maxBytes: 1024 * 1024, autoAdd: true };
 
 function response(status: number, body: unknown) {
   const payload = body instanceof Uint8Array ? body : JSON.stringify(body);
@@ -79,17 +86,18 @@ async function callTool(
 }
 
 describe('getOneDriveConfig', () => {
-  it('defaults to the outlook-mcp sign-in and a 50 MB limit', () => {
+  it('defaults to the outlook-mcp sign-in, a 50 MB limit and auto-add', () => {
     expect(getOneDriveConfig({})).toEqual({
       serverName: 'outlook-mcp',
       maxBytes: 50 * 1024 * 1024,
+      autoAdd: true,
     });
   });
 
   it('reads the server and limit from the environment', () => {
     expect(
       getOneDriveConfig({ PARKHILL_ONEDRIVE_MCP_SERVER: 'm365', PARKHILL_ONEDRIVE_MAX_MB: '5' }),
-    ).toEqual({ serverName: 'm365', maxBytes: 5 * 1024 * 1024 });
+    ).toEqual({ serverName: 'm365', maxBytes: 5 * 1024 * 1024, autoAdd: true });
   });
 });
 
@@ -463,5 +471,41 @@ describe('Parkhill guard: tool registry', () => {
       responseFormat: 'content_and_artifact',
     });
     expect(getToolDefinition(ONEDRIVE_SAVE_TOOL)).toMatchObject({ toolType: 'builtin' });
+  });
+});
+
+describe('withOneDriveTools', () => {
+  const on = { ...config, autoAdd: true };
+
+  it('adds both tools to an agent that uses the Microsoft 365 server', () => {
+    expect(withOneDriveTools(['sys__server__sys_mcp_outlook-mcp', 'image_gen_oai'], on)).toEqual([
+      'sys__server__sys_mcp_outlook-mcp',
+      'image_gen_oai',
+      ONEDRIVE_IMPORT_TOOL,
+      ONEDRIVE_SAVE_TOOL,
+    ]);
+    expect(withOneDriveTools(['execute-tool_mcp_outlook-mcp'], on)).toContain(ONEDRIVE_SAVE_TOOL);
+  });
+
+  it('adds only the missing one and leaves other agents alone', () => {
+    expect(withOneDriveTools(['list_mcp_outlook-mcp', ONEDRIVE_IMPORT_TOOL], on)).toEqual([
+      'list_mcp_outlook-mcp',
+      ONEDRIVE_IMPORT_TOOL,
+      ONEDRIVE_SAVE_TOOL,
+    ]);
+    const unrelated = ['image_gen_oai', 'search_mcp_outlook-mcp-archive'];
+    expect(withOneDriveTools(unrelated, on)).toBe(unrelated);
+    expect(withOneDriveTools(undefined, on)).toBeUndefined();
+  });
+
+  it('can be turned off', () => {
+    const tools = ['sys__server__sys_mcp_outlook-mcp'];
+    expect(withOneDriveTools(tools, { ...on, autoAdd: false })).toBe(tools);
+    expect(getOneDriveConfig({ PARKHILL_ONEDRIVE_AUTO_ADD: 'false' }).autoAdd).toBe(false);
+  });
+
+  it('Parkhill guard: initializeAgent still calls it', () => {
+    const source = readFileSync(resolve(__dirname, '../../agents/initialize.ts'), 'utf8');
+    expect(source).toContain('agent.tools = withOneDriveTools(agent.tools);');
   });
 });

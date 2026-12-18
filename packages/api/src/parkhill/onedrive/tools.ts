@@ -6,8 +6,9 @@ import type { DynamicStructuredTool } from '@librechat/agents/langchain/tools';
 import type { ImportArtifact, OneDriveToolName } from './definitions';
 import type { GraphClient } from './graph';
 import {
-  ONEDRIVE_ARTIFACT_KEY,
+  ONEDRIVE_TOOL_NAMES,
   ONEDRIVE_IMPORT_TOOL,
+  ONEDRIVE_ARTIFACT_KEY,
   ONEDRIVE_TOOL_DEFINITIONS,
 } from './definitions';
 import { MCPTokenStorage, ReauthenticationRequiredError } from '~/mcp/oauth/tokens';
@@ -27,6 +28,8 @@ export interface OneDriveConfig {
   /** The MCP server whose Microsoft sign-in (scope Files.ReadWrite) these tools reuse. */
   serverName: string;
   maxBytes: number;
+  /** Adds both tools to every agent or chat that uses `serverName`. */
+  autoAdd: boolean;
 }
 
 /** Env-configured so the fork adds no field to upstream's `configSchema`. */
@@ -35,7 +38,31 @@ export function getOneDriveConfig(env: NodeJS.ProcessEnv = process.env): OneDriv
   return {
     serverName: env.PARKHILL_ONEDRIVE_MCP_SERVER?.trim() || DEFAULT_SERVER_NAME,
     maxBytes: (Number.isFinite(maxMb) && maxMb > 0 ? maxMb : DEFAULT_MAX_MB) * 1024 * 1024,
+    autoAdd: env.PARKHILL_ONEDRIVE_AUTO_ADD?.trim().toLowerCase() !== 'false',
   };
+}
+
+/** Matches the `_mcp_` delimiter in `librechat-data-provider`'s `Constants`. */
+const MCP_DELIMITER = '_mcp_';
+
+/**
+ * An agent's tool list with the OneDrive tools appended when it already uses the
+ * Microsoft 365 MCP server, so nobody has to add them by hand. Returns the same array
+ * when nothing changes.
+ */
+export function withOneDriveTools<T extends string[] | null | undefined>(
+  tools: T,
+  config: OneDriveConfig = getOneDriveConfig(),
+): T | string[] {
+  if (!config.autoAdd || !tools?.length) {
+    return tools;
+  }
+  const suffix = `${MCP_DELIMITER}${config.serverName}`;
+  if (!tools.some((tool) => typeof tool === 'string' && tool.endsWith(suffix))) {
+    return tools;
+  }
+  const missing = ONEDRIVE_TOOL_NAMES.filter((name) => !tools.includes(name));
+  return missing.length > 0 ? [...tools, ...missing] : tools;
 }
 
 /** The fields of a stored chat file these tools read and write. */
